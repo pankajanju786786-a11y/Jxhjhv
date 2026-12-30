@@ -1,0 +1,205 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all reads and writes unless explicitly matched below
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Core Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isAllowedCategory(cat) {
+      return cat in ['Produce', 'Dairy', 'Bakery', 'Pantry', 'Beverages', 'Snacks', 'Other'];
+    }
+
+    // --- Validation Helpers ---
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() <= 80 &&
+             data.deliveryAddress is string && data.deliveryAddress.size() <= 200 &&
+             (!('deliveryNote' in data) || (data.deliveryNote is string && data.deliveryNote.size() <= 200)) &&
+             data.favoriteProductIds is list && data.favoriteProductIds.size() <= 60 &&
+             (data.favoriteProductIds.size() == 0 || data.favoriteProductIds[0] is string) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCartItem(data, userId, productId) {
+      return data.userId is string && data.userId == userId &&
+             data.productId is string && data.productId == productId && data.productId.size() <= 64 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 40 &&
+             data.category is string && isAllowedCategory(data.category) &&
+             data.priceCents is int && data.priceCents >= 1 && data.priceCents <= 1000000 &&
+             data.quantity is int && data.quantity >= 1 && data.quantity <= 99 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidGroceryListItem(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             data.category is string && isAllowedCategory(data.category) &&
+             (!('quantityLabel' in data) || (data.quantityLabel is string && data.quantityLabel.size() <= 40)) &&
+             data.checked is bool &&
+             (!('catalogProductId' in data) || (data.catalogProductId is string && data.catalogProductId.size() <= 64)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidOrderStatus(status) {
+      return status in ['PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED'];
+    }
+
+    function isValidGroceryOrder(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.orderNumber is string && data.orderNumber.size() >= 1 && data.orderNumber.size() <= 32 &&
+             data.status is string && isValidOrderStatus(data.status) &&
+             data.deliverySlot is string && data.deliverySlot.size() >= 1 && data.deliverySlot.size() <= 60 &&
+             data.deliveryAddress is string && data.deliveryAddress.size() >= 1 && data.deliveryAddress.size() <= 200 &&
+             data.itemSummary is string && data.itemSummary.size() >= 1 && data.itemSummary.size() <= 500 &&
+             data.itemCount is int && data.itemCount >= 1 && data.itemCount <= 500 &&
+             data.subtotalCents is int && data.subtotalCents >= 1 && data.subtotalCents <= 10000000 &&
+             data.deliveryFeeCents is int && data.deliveryFeeCents >= 0 && data.deliveryFeeCents <= 100000 &&
+             data.totalCents is int && data.totalCents == data.subtotalCents + data.deliveryFeeCents &&
+             data.items is list && data.items.size() >= 1 && data.items.size() <= 50 &&
+             (data.items[0] is map) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- User Profile (PII isolated strictly to owner) ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'deliveryAddress', 'favoriteProductIds', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'deliveryAddress', 'deliveryNote', 'favoriteProductIds', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'deliveryAddress', 'deliveryNote', 'favoriteProductIds', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // --- Shopping Cart Subcollection ---
+      match /cartItems/{productId} {
+        allow get: if isOwner(userId) && isValidId(productId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(productId) &&
+                         incoming().keys().hasAll(['userId', 'productId', 'name', 'unit', 'category', 'priceCents', 'quantity', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'productId', 'name', 'unit', 'category', 'priceCents', 'quantity', 'createdAt', 'updatedAt']) &&
+                         isValidCartItem(incoming(), userId, productId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(productId) &&
+                         isValidCartItem(incoming(), userId, productId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().productId == existing().productId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['quantity', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(productId);
+      }
+
+      // --- Grocery Checklist Subcollection ---
+      match /groceryList/{itemId} {
+        allow get: if isOwner(userId) && isValidId(itemId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(itemId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'category', 'checked', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'category', 'quantityLabel', 'checked', 'catalogProductId', 'createdAt', 'updatedAt']) &&
+                         isValidGroceryListItem(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(itemId) &&
+                         isValidGroceryListItem(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'quantityLabel', 'checked', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(itemId);
+      }
+
+      // --- Order History Subcollection ---
+      match /orders/{orderId} {
+        allow get: if isOwner(userId) && isValidId(orderId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(orderId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'orderNumber', 'status', 'deliverySlot', 'deliveryAddress',
+                           'itemSummary', 'itemCount', 'subtotalCents', 'deliveryFeeCents',
+                           'totalCents', 'items', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'orderNumber', 'status', 'deliverySlot', 'deliveryAddress',
+                           'itemSummary', 'itemCount', 'subtotalCents', 'deliveryFeeCents',
+                           'totalCents', 'items', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().status == 'PREPARING' &&
+                         isValidGroceryOrder(incoming(), userId);
+
+        // Action-based update with terminal state locking
+        allow update: if isOwner(userId) &&
+                         isValidId(orderId) &&
+                         isValidGroceryOrder(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().orderNumber == existing().orderNumber &&
+                         incoming().items == existing().items &&
+                         incoming().subtotalCents == existing().subtotalCents &&
+                         incoming().deliveryFeeCents == existing().deliveryFeeCents &&
+                         incoming().totalCents == existing().totalCents &&
+                         incoming().itemCount == existing().itemCount &&
+                         incoming().itemSummary == existing().itemSummary &&
+                         incoming().createdAt == existing().createdAt &&
+                         existing().status in ['PREPARING', 'OUT_FOR_DELIVERY'] &&
+                         (
+                           (existing().status == 'PREPARING' && incoming().status == 'CANCELLED' &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+                           (existing().status == 'PREPARING' && incoming().status == 'OUT_FOR_DELIVERY' &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+                           (existing().status == 'OUT_FOR_DELIVERY' && incoming().status == 'DELIVERED' &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+                         );
+
+        allow delete: if false;
+      }
+    }
+  }
+}

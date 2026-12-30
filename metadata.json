@@ -1,0 +1,6 @@
+{
+  "name": "FreshCart",
+  "description": "Browse fresh groceries, manage your weekly shopping list, build your cart, and track orders across devices.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,225 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User profile preferences, saved delivery address, and favorite product IDs.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name."
+        },
+        "deliveryAddress": {
+          "type": "string",
+          "description": "Default street delivery address."
+        },
+        "deliveryNote": {
+          "type": "string",
+          "description": "Optional drop-off instructions for courier."
+        },
+        "favoriteProductIds": {
+          "type": "array",
+          "description": "Bounded list of up to 60 favorited catalog product IDs."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Update server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "displayName", "deliveryAddress", "favoriteProductIds", "createdAt", "updatedAt"]
+    },
+    "CartItem": {
+      "title": "CartItem",
+      "description": "Active grocery item stored in the user's shopping cart.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "productId": {
+          "type": "string",
+          "description": "Catalog product identifier."
+        },
+        "name": {
+          "type": "string",
+          "description": "Product display name."
+        },
+        "unit": {
+          "type": "string",
+          "description": "Package size or unit label."
+        },
+        "category": {
+          "type": "string",
+          "description": "Grocery aisle category."
+        },
+        "priceCents": {
+          "type": "integer",
+          "description": "Unit price in US cents."
+        },
+        "quantity": {
+          "type": "integer",
+          "description": "Item quantity in cart (1..99)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Update server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "productId", "name", "unit", "category", "priceCents", "quantity", "createdAt", "updatedAt"]
+    },
+    "GroceryListItem": {
+      "title": "GroceryListItem",
+      "description": "User-authored checklist entry in the weekly grocery list.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "name": {
+          "type": "string",
+          "description": "Item name on the shopping list."
+        },
+        "category": {
+          "type": "string",
+          "description": "Grocery aisle category."
+        },
+        "quantityLabel": {
+          "type": "string",
+          "description": "Optional free-form quantity note (e.g. '2 bunches')."
+        },
+        "checked": {
+          "type": "boolean",
+          "description": "Whether the item has been picked up."
+        },
+        "catalogProductId": {
+          "type": "string",
+          "description": "Optional matching catalog product ID for quick add-to-cart."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Update server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "name", "category", "checked", "createdAt", "updatedAt"]
+    },
+    "GroceryOrder": {
+      "title": "GroceryOrder",
+      "description": "Completed checkout order stored in the user's order history.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "orderNumber": {
+          "type": "string",
+          "description": "Human-readable order code (e.g. 'FC-4821')."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PREPARING", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"],
+          "description": "Lifecycle status of the grocery order."
+        },
+        "deliverySlot": {
+          "type": "string",
+          "description": "Chosen delivery time window."
+        },
+        "deliveryAddress": {
+          "type": "string",
+          "description": "Destination street address for the order."
+        },
+        "itemSummary": {
+          "type": "string",
+          "description": "Compact summary line listing ordered items."
+        },
+        "itemCount": {
+          "type": "integer",
+          "description": "Total unit count across all line items."
+        },
+        "subtotalCents": {
+          "type": "integer",
+          "description": "Order subtotal in US cents."
+        },
+        "deliveryFeeCents": {
+          "type": "integer",
+          "description": "Delivery fee in US cents."
+        },
+        "totalCents": {
+          "type": "integer",
+          "description": "Final charged total in US cents."
+        },
+        "items": {
+          "type": "array",
+          "description": "Bounded list of up to 50 ordered line item maps."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Order placement server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last status update server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "orderNumber",
+        "status",
+        "deliverySlot",
+        "deliveryAddress",
+        "itemSummary",
+        "itemCount",
+        "subtotalCents",
+        "deliveryFeeCents",
+        "totalCents",
+        "items",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile containing delivery address and favorited product IDs."
+    },
+    "/users/{userId}/cartItems/{productId}": {
+      "schema": { "$ref": "#/entities/CartItem" },
+      "description": "User-isolated active shopping cart items keyed by catalog productId."
+    },
+    "/users/{userId}/groceryList/{itemId}": {
+      "schema": { "$ref": "#/entities/GroceryListItem" },
+      "description": "User-isolated persistent grocery shopping checklist items."
+    },
+    "/users/{userId}/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/GroceryOrder" },
+      "description": "User-isolated grocery order history documents."
+    }
+  }
+}

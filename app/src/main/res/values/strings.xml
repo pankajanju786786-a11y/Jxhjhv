@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_name">FreshCart</string>
+    <string name="tagline">Farm-fresh groceries delivered to your door.</string>
+    <string name="sign_in_google">Continue with Google</string>
+    <string name="nav_shop">Shop</string>
+    <string name="nav_list">List</string>
+    <string name="nav_cart">Cart</string>
+    <string name="nav_orders">Orders</string>
+    <string name="search_placeholder">Search produce, dairy, pantry…</string>
+    <string name="place_order">Place Order</string>
+    <string name="empty_list_title">Your list is empty</string>
+    <string name="empty_list_hint">Add weekly staples or tap items in Shop to build your synced grocery checklist.</string>
+    <string name="empty_cart_title">Your basket is waiting</string>
+    <string name="empty_cart_hint">Explore fresh produce, bakery loaves, and pantry favorites to fill your cart.</string>
+    <string name="empty_orders_title">No orders yet</string>
+    <string name="empty_orders_hint">Once you check out, you can track delivery status and reorder in one tap.</string>
+    <string name="empty_saved_title">No saved items yet</string>
+    <string name="empty_saved_hint">Tap the heart icon on any grocery item to save it here for faster reordering.</string>
+</resources>
